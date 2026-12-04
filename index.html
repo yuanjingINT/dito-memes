@@ -153,6 +153,13 @@
     max-height: calc(100vh - 180px);
     object-fit: contain;
   }
+  .lb-loading {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff; font-size: 13px; letter-spacing: .2em;
+    pointer-events: none;
+  }
+  .lb-loading.hide { display: none; }
   .lb-info {
     color: #fff;
     margin-top: 16px;
@@ -240,6 +247,7 @@
   <button class="lb-close" id="lbClose" aria-label="关闭">×</button>
   <button class="lb-prev" id="lbPrev" aria-label="上一个">‹</button>
   <button class="lb-next" id="lbNext" aria-label="下一个">›</button>
+  <div class="lb-loading" id="lbLoading">加载中…</div>
   <img id="lbImg" alt="">
   <div class="lb-info" id="lbInfo"></div>
   <div class="lb-actions"><a id="lbDl" href="#" download>⬇ 下载原图</a></div>
@@ -311,6 +319,7 @@ function render() {
     const img = document.createElement('img');
     img.loading = i < PAGE ? 'eager' : 'lazy';
     img.decoding = 'async';
+    img.onerror = () => { img.removeAttribute('src'); img.style.visibility = 'hidden'; };
     img.src = 'thumbs/' + m.file.replace(/\.[^.]+$/, '.webp');
     img.alt = m.desc || m.emotion || '';
     const meta = document.createElement('div');
@@ -337,6 +346,22 @@ new IntersectionObserver((es) => {
 const lb = document.getElementById('lb');
 const lbImg = document.getElementById('lbImg');
 const lbInfo = document.getElementById('lbInfo');
+const lbLoading = document.getElementById('lbLoading');
+
+/* 灯箱逐级回退：mids 压缩版 → 原图 → 缩略图 */
+function setLbSrc(m) {
+  const base = m.file.replace(/\.[^.]+$/, '');
+  const chain = ['mids/' + base + '.webp', m.file, 'thumbs/' + base + '.webp'];
+  let step = 0;
+  lbLoading.classList.remove('hide');
+  lbImg.onerror = () => {
+    step++;
+    if (step < chain.length) { lbImg.src = chain[step]; }
+    else { lbLoading.textContent = '⚠ 加载失败'; }
+  };
+  lbImg.onload = () => { lbLoading.classList.add('hide'); };
+  lbImg.src = chain[0];
+}
 
 function openLb(i) {
   cur = i;
@@ -346,7 +371,7 @@ function openLb(i) {
 }
 function updateLb() {
   const m = shown[cur];
-  lbImg.src = m.file;
+  setLbSrc(m);
   lbInfo.innerHTML =
     '<div><span class="emo">' + (m.emotion || '未分类') + '</span></div>' +
     '<div>' + (m.desc || '') + '</div>' +
@@ -372,12 +397,16 @@ document.addEventListener('keydown', (e) => {
 
 q.addEventListener('input', () => { query = q.value; apply(); });
 
-fetch('memes.json').then(r => r.json()).then(d => {
-  DATA = d;
-  apply();
-}).catch(() => {
-  countEl.textContent = '加载失败';
-});
+function loadData(tries) {
+  fetch('memes.json').then(r => r.json()).then(d => {
+    DATA = d;
+    apply();
+  }).catch(() => {
+    if (tries > 0) { countEl.textContent = '网络较慢，重试中…'; setTimeout(() => loadData(tries - 1), 2500); }
+    else { countEl.textContent = '⚠ memes.json 加载失败，请刷新重试'; }
+  });
+}
+loadData(3);
 </script>
 </body>
 </html>
