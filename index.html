@@ -47,6 +47,7 @@
     letter-spacing: .05em; white-space: nowrap;
   }
   .dlall:hover { background: var(--ink); color: var(--paper); }
+  button.dlall { cursor: pointer; font-family: inherit; }
 
   .controls {
     display: flex; align-items: center; gap: 12px;
@@ -201,6 +202,64 @@
   }
   .lb-actions a:hover { background: #fff; color: #000; }
 
+  /* ---------- upload modal ---------- */
+  .modal-wrap {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.55);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal {
+    background: var(--paper); color: var(--ink);
+    border: 1px solid var(--ink);
+    width: 100%; max-width: 480px;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: 6px 6px 0 rgba(0,0,0,.35);
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--ink);
+    padding: 12px 16px;
+    position: sticky; top: 0; background: var(--paper);
+  }
+  .modal-head h2 { font-size: 15px; letter-spacing: .15em; }
+  .modal-head button {
+    background: none; border: 1px solid var(--ink);
+    width: 28px; height: 28px; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-head button:hover { background: var(--ink); color: var(--paper); }
+  .modal-body { padding: 16px; }
+  .modal-body label {
+    display: block; font-size: 12px; letter-spacing: .1em;
+    margin: 14px 0 5px;
+  }
+  .modal-body label small { color: var(--grey); letter-spacing: 0; }
+  .modal-body input[type=file] { width: 100%; font-size: 12px; }
+  .modal-body input[type=text], .modal-body input[type=password], .modal-body input:not([type]) {
+    width: 100%; border: 1px solid var(--ink); padding: 7px 10px;
+    font-size: 13px; border-radius: 0; outline: none; background: var(--paper);
+  }
+  .modal-body input:focus { box-shadow: 3px 3px 0 var(--ink); }
+  .uplist {
+    margin-top: 8px; font-size: 11px; color: var(--grey);
+    max-height: 90px; overflow-y: auto; line-height: 1.7;
+  }
+  .upmsg {
+    margin-top: 14px; font-size: 12px; line-height: 1.8;
+    border: 1px dashed var(--line); padding: 8px 10px;
+    min-height: 20px; white-space: pre-wrap; word-break: break-all;
+  }
+  .upmsg.err { border-color: var(--ink); font-weight: 600; }
+  .upmsg a { color: var(--ink); }
+  .upsubmit {
+    width: 100%; margin-top: 14px;
+    border: 1px solid var(--ink); background: var(--ink); color: var(--paper);
+    padding: 10px; font-size: 13px; letter-spacing: .2em; cursor: pointer;
+  }
+  .upsubmit:hover { background: var(--paper); color: var(--ink); }
+  .upsubmit:disabled { opacity: .4; cursor: not-allowed; }
+
   /* ---------- footer ---------- */
   footer {
     border-top: 1px solid var(--line);
@@ -226,6 +285,7 @@
       <div class="title-right">
         <div class="count" id="count"></div>
         <a class="dlall" href="https://github.com/yuanjingINT/dito-memes/archive/refs/heads/main.zip" download>⬇ 打包下载全部</a>
+        <button class="dlall" id="upOpen">⬆ 上传表情包</button>
       </div>
     </div>
     <div class="controls">
@@ -240,6 +300,36 @@
   <div class="empty" id="empty" style="display:none">— 没有匹配的表情 —</div>
   <div class="more-wrap"><button class="more" id="more" style="display:none">加载更多</button></div>
 </main>
+
+<div class="modal-wrap" id="upModal" style="display:none">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>上传表情包</h2>
+      <button id="upClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <label>图片 <small>jpg / png / gif / webp，可多选，单张 ≤ 20MB</small></label>
+      <input type="file" id="upFiles" multiple accept=".jpg,.jpeg,.png,.gif,.webp">
+      <div class="uplist" id="upList"></div>
+
+      <label>情绪</label>
+      <input id="upEmo" list="emoList" placeholder="如：搞笑（可留空）">
+      <datalist id="emoList"></datalist>
+
+      <label>标签 <small>逗号分隔，可留空</small></label>
+      <input id="upTags" placeholder="如：猫，可爱">
+
+      <label>描述 <small>可留空</small></label>
+      <input id="upDesc" placeholder="一句话描述">
+
+      <label>GitHub Token <small>需要对该仓库的 contents + pull requests 写权限；仅保存在你本地浏览器，不会上传到别处</small></label>
+      <input id="upToken" type="password" placeholder="github_pat_… 或 ghp_…" autocomplete="off">
+
+      <div class="upmsg" id="upMsg">上传会以你的账号新建分支并提交 PR，合并后才会出现在网站里。若同时有人合并了其它 PR，可能会冲突，关題一个保留一个即可。</div>
+      <button class="upsubmit" id="upSubmit">提交并创建 PR</button>
+    </div>
+  </div>
+</div>
 
 <footer>DITO MEMES · 由 Dito 表情包库自动生成</footer>
 
@@ -319,7 +409,10 @@ function render() {
     const img = document.createElement('img');
     img.loading = i < PAGE ? 'eager' : 'lazy';
     img.decoding = 'async';
-    img.onerror = () => { img.removeAttribute('src'); img.style.visibility = 'hidden'; };
+    img.onerror = function () {
+      if (this.src.indexOf('thumbs/') !== -1) { this.src = m.file; }
+      else { this.removeAttribute('src'); this.style.visibility = 'hidden'; }
+    };
     img.src = 'thumbs/' + m.file.replace(/\.[^.]+$/, '.webp');
     img.alt = m.desc || m.emotion || '';
     const meta = document.createElement('div');
@@ -396,6 +489,149 @@ document.addEventListener('keydown', (e) => {
 });
 
 q.addEventListener('input', () => { query = q.value; apply(); });
+
+/* ---------- 上传（用户 Token → GitHub API → 分支 + PR） ---------- */
+const REPO = 'yuanjingINT/dito-memes';
+const API = 'https://api.github.com/repos/' + REPO;
+const upModal = document.getElementById('upModal');
+const upMsg = document.getElementById('upMsg');
+const upSubmit = document.getElementById('upSubmit');
+const upFiles = document.getElementById('upFiles');
+const upList = document.getElementById('upList');
+const upTokenEl = document.getElementById('upToken');
+
+function fillEmoList() {
+  const seen = {};
+  DATA.forEach(m => { seen[m.emotion || '未分类'] = 1; });
+  document.getElementById('emoList').innerHTML =
+    Object.keys(seen).map(e => '<option value="' + e + '">').join('');
+}
+
+document.getElementById('upOpen').onclick = () => {
+  upModal.style.display = 'flex';
+  fillEmoList();
+  const t = localStorage.getItem('dito_up_token');
+  if (t && !upTokenEl.value) upTokenEl.value = t;
+};
+document.getElementById('upClose').onclick = () => { upModal.style.display = 'none'; };
+upModal.addEventListener('click', e => { if (e.target === upModal) upModal.style.display = 'none'; });
+
+upFiles.onchange = () => {
+  upList.textContent = Array.from(upFiles.files)
+    .map(f => f.name + '（' + Math.round(f.size / 1024) + 'KB）').join('\n');
+};
+
+function setMsg(t, err) {
+  upMsg.textContent = t;
+  upMsg.className = 'upmsg' + (err ? ' err' : '');
+}
+
+function randHex(n) {
+  const cs = '0123456789abcdef';
+  let s = '';
+  for (let i = 0; i < n; i++) s += cs[Math.floor(Math.random() * 16)];
+  return s;
+}
+
+function b64encStr(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+function b64decStr(b64) {
+  const bin = atob(b64.replace(/\s/g, ''));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result.split(',')[1]);
+    fr.onerror = () => rej(new Error('读取失败：' + file.name));
+    fr.readAsDataURL(file);
+  });
+}
+
+async function gh(method, url, token, body) {
+  const r = await fetch(url, {
+    method,
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok) {
+    let msg = r.status + ' ' + r.statusText;
+    try { const j = await r.json(); if (j.message) msg += ' — ' + j.message; } catch (e) {}
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+upSubmit.onclick = async () => {
+  const files = Array.from(upFiles.files);
+  const token = upTokenEl.value.trim();
+  const emo = document.getElementById('upEmo').value.trim() || '未分类';
+  const tags = document.getElementById('upTags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+  const desc = document.getElementById('upDesc').value.trim();
+
+  if (!files.length) return setMsg('请先选择图片', true);
+  if (!token) return setMsg('请填写 GitHub Token（需要仓库 contents + PR 写权限）', true);
+  const big = files.find(f => f.size > 20 * 1024 * 1024);
+  if (big) return setMsg(big.name + ' 超过 20MB 限制', true);
+  localStorage.setItem('dito_up_token', token);
+
+  upSubmit.disabled = true;
+  try {
+    setMsg('① 验证 Token…');
+    const me = await gh('GET', 'https://api.github.com/user', token);
+
+    setMsg('② 读取 main 分支…');
+    const ref = await gh('GET', API + '/git/ref/heads/main', token);
+    const branch = 'upload/' + new Date().toISOString().slice(0, 10) + '-' + randHex(6);
+    await gh('POST', API + '/git/refs', token, { ref: 'refs/heads/' + branch, sha: ref.object.sha });
+
+    const added = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      setMsg('③ 上传图片 ' + (i + 1) + '/' + files.length + '：' + f.name + '…');
+      const id = randHex(12);
+      const ext = (f.name.match(/\.[^.]+$/) || ['.png'])[0];
+      const content = await fileToB64(f);
+      await gh('PUT', API + '/contents/' + id + ext, token,
+               { message: 'add meme ' + id, content, branch });
+      added.push({ id, file: id + ext, emotion: emo, tags, desc, source: '网页上传-' + me.login, addedAt: Date.now() });
+    }
+
+    setMsg('④ 更新表情包索引 memes.json…');
+    const cur = await gh('GET', API + '/contents/memes.json?ref=' + branch, token);
+    const list = JSON.parse(b64decStr(cur.content));
+    list.unshift(...added);
+    await gh('PUT', API + '/contents/memes.json', token,
+             { message: 'add ' + added.length + ' memes (via web upload)', content: b64encStr(JSON.stringify(list, null, 1)), sha: cur.sha, branch });
+
+    setMsg('⑤ 创建 Pull Request…');
+    const pr = await gh('POST', API + '/pulls', token, {
+      title: '上传 ' + added.length + ' 张表情包 by ' + me.login,
+      head: branch, base: 'main',
+      body: '由网页上传功能提交。\n\n' +
+        added.map(a => '- `' + a.file + '`（' + a.emotion + (a.tags.length ? ' · ' + a.tags.join('/') : '') + '）').join('\n') +
+        '\n\n注：新图的 thumbs/ mids/ 压缩版尚未生成，合并后需重新生成（页面会自动回退到原图显示）。'
+    });
+
+    setMsg('✅ 提交成功！PR 已创建，仓库管理员合并后生效：\n' + pr.html_url);
+    upFiles.value = '';
+    upList.textContent = '';
+  } catch (e) {
+    setMsg('❌ 失败：' + e.message + '\n（Token 权限不足？仓库名变了？或网络问题可重试）', true);
+  } finally {
+    upSubmit.disabled = false;
+  }
+};
 
 function loadData(tries) {
   fetch('memes.json').then(r => r.json()).then(d => {
