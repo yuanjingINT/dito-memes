@@ -35,11 +35,18 @@
     display: flex; align-items: baseline; justify-content: space-between;
     gap: 16px; flex-wrap: wrap;
   }
+  .title-right { display: flex; align-items: baseline; gap: 14px; }
   h1 {
     font-size: 20px; font-weight: 700; letter-spacing: .12em;
   }
   h1 span { font-weight: 300; color: var(--grey); letter-spacing: 0; font-size: 13px; margin-left: 10px; }
   .count { font-size: 12px; color: var(--grey); font-variant-numeric: tabular-nums; }
+  .dlall {
+    font-size: 12px; text-decoration: none;
+    border: 1px solid var(--ink); padding: 4px 12px;
+    letter-spacing: .05em; white-space: nowrap;
+  }
+  .dlall:hover { background: var(--ink); color: var(--paper); }
 
   .controls {
     display: flex; align-items: center; gap: 12px;
@@ -169,6 +176,16 @@
   .lb-prev { left: 20px; top: 50%; transform: translateY(-50%); }
   .lb-next { right: 20px; top: 50%; transform: translateY(-50%); }
 
+  .lb-actions { margin-top: 10px; }
+  .lb-actions a {
+    display: inline-block;
+    border: 1px solid #fff; color: #fff;
+    text-decoration: none;
+    font-size: 12px; letter-spacing: .1em;
+    padding: 5px 16px;
+  }
+  .lb-actions a:hover { background: #fff; color: #000; }
+
   /* ---------- footer ---------- */
   footer {
     border-top: 1px solid var(--line);
@@ -191,7 +208,10 @@
   <div class="head-inner">
     <div class="title-row">
       <h1>DITO MEMES<span>表情包库</span></h1>
-      <div class="count" id="count"></div>
+      <div class="title-right">
+        <div class="count" id="count"></div>
+        <a class="dlall" href="https://github.com/yuanjingINT/dito-memes/archive/refs/heads/main.zip" download>⬇ 打包下载全部</a>
+      </div>
     </div>
     <div class="controls">
       <input class="search" id="q" type="search" placeholder="搜索标签 / 描述…">
@@ -213,6 +233,7 @@
   <button class="lb-next" id="lbNext" aria-label="下一个">›</button>
   <img id="lbImg" alt="">
   <div class="lb-info" id="lbInfo"></div>
+  <div class="lb-actions"><a id="lbDl" href="#" download>⬇ 下载原图</a></div>
 </div>
 
 <script>
@@ -273,7 +294,7 @@ function render() {
     a.href = '#' + m.id;
     const img = document.createElement('img');
     img.loading = 'lazy';
-    img.src = m.file;
+    img.src = 'thumbs/' + m.file.replace(/\.[^.]+$/, '.jpg');
     img.alt = m.desc || m.emotion || '';
     const meta = document.createElement('div');
     meta.className = 'meta';
@@ -308,6 +329,8 @@ function updateLb() {
     '<div>' + (m.desc || '') + '</div>' +
     '<div class="tags">' + (m.tags||[]).join(' · ') + '</div>' +
     '<div class="src">' + (m.source || '') + ' · ' + fmtDate(m.addedAt) + ' · ' + (cur+1) + '/' + shown.length + '</div>';
+  document.getElementById('lbDl').href = m.file;
+  document.getElementById('lbDl').setAttribute('download', m.file);
 }
 function closeLb() {
   lb.classList.remove('open');
