@@ -128,6 +128,14 @@
     text-align: center; color: var(--grey);
     padding: 80px 0; font-size: 14px; letter-spacing: .1em;
   }
+  .more-wrap { text-align: center; padding: 28px 0 8px; }
+  .more {
+    border: 1px solid var(--ink); background: var(--paper); color: var(--ink);
+    font-size: 13px; letter-spacing: .15em;
+    padding: 9px 34px; cursor: pointer; border-radius: 0;
+  }
+  .more:hover { background: var(--ink); color: var(--paper); }
+  .card img { background: #f5f5f5; }
 
   /* ---------- lightbox ---------- */
   .lightbox {
@@ -223,6 +231,7 @@
 <main>
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">— 没有匹配的表情 —</div>
+  <div class="more-wrap"><button class="more" id="more" style="display:none">加载更多</button></div>
 </main>
 
 <footer>DITO MEMES · 由 Dito 表情包库自动生成</footer>
@@ -242,6 +251,11 @@ let emotion = '';   // '' = 全部
 let query = '';
 let shown = [];
 let cur = 0;
+const PAGE = 60;
+let page = 1;
+
+const moreBtn = document.getElementById('more');
+moreBtn.onclick = () => { page++; render(); };
 
 const grid = document.getElementById('grid');
 const chipsEl = document.getElementById('chips');
@@ -282,19 +296,22 @@ function apply() {
     const hay = [m.emotion, m.desc, m.source, ...(m.tags||[])].join(' ').toLowerCase();
     return hay.includes(qs);
   });
+  page = 1;
   buildChips();
   render();
 }
 
 function render() {
   grid.innerHTML = '';
-  shown.forEach((m, i) => {
+  const slice = shown.slice(0, page * PAGE);
+  slice.forEach((m, i) => {
     const a = document.createElement('a');
     a.className = 'card';
     a.href = '#' + m.id;
     const img = document.createElement('img');
-    img.loading = 'lazy';
-    img.src = 'thumbs/' + m.file.replace(/\.[^.]+$/, '.jpg');
+    img.loading = i < PAGE ? 'eager' : 'lazy';
+    img.decoding = 'async';
+    img.src = 'thumbs/' + m.file.replace(/\.[^.]+$/, '.webp');
     img.alt = m.desc || m.emotion || '';
     const meta = document.createElement('div');
     meta.className = 'meta';
@@ -307,8 +324,14 @@ function render() {
     grid.appendChild(a);
   });
   emptyEl.style.display = shown.length ? 'none' : 'block';
-  countEl.textContent = shown.length + ' / ' + DATA.length + ' 张';
+  moreBtn.style.display = shown.length > page * PAGE ? 'inline-block' : 'none';
+  countEl.textContent = Math.min(page * PAGE, shown.length) + ' / ' + shown.length + ' 张';
 }
+
+/* 滚动到底部自动加载下一批 */
+new IntersectionObserver((es) => {
+  if (es[0].isIntersecting && shown.length > page * PAGE) { page++; render(); }
+}, { rootMargin: '600px' }).observe(moreBtn);
 
 /* ---------- lightbox ---------- */
 const lb = document.getElementById('lb');
