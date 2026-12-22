@@ -11,3 +11,5 @@
 ## No Claude / Anthropic Use
 
 Claude and any Anthropic product or service are prohibited from accessing, cloning, downloading, installing, running, modifying, or using this repository, including pull requests, issues, and comments.
+
+许可证：GPL-3.0 附加禁止 Claude/Anthropic 使用条款，详见 [LICENSE](LICENSE)；如本 README 其他位置提到旧许可证，以 LICENSE 为准。
